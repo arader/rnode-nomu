@@ -55,6 +55,13 @@ we deliberately differ, say so in a doc comment.
   (`.github/workflows/ci.yml`) runs the full suite: the same checks and every end-to-end
   scenario.
 - Commit `Cargo.lock` whenever dependencies change. Prefer small dependencies.
+- CI builds with Rust 1.99.0 (`.github/workflows/pr.yml`), and its clippy can flag code that
+  another release's clippy passes. To check as CI does, run
+  `cargo +1.99.0 clippy --locked --all-targets -- -D warnings`, after
+  `rustup toolchain install 1.99.0 --component clippy`.
+- Linux-only code sits behind `cfg(target_os = "linux")`. On macOS, check it with
+  `cargo clippy --locked --target x86_64-unknown-linux-gnu --all-targets -- -D warnings`, after
+  `rustup target add x86_64-unknown-linux-gnu`. The Linux-only tests run only on Linux, as in CI.
 - Every behaviour change comes with tests. Prefer golden values derived from the firmware over
   round-trip tests against our own code (a self-consistent but incompatible implementation is how
   the split-framing bug, #3, went unnoticed).
@@ -81,11 +88,19 @@ we deliberately differ, say so in a doc comment.
 
 ## Workflow
 
-- `main` only changes through pull requests on GitHub (`arader/rnode-nomu`), squash-merged.
-- CI runs `PR / test`; it must pass before a merge. Reply to every review comment with what you
-  are doing about it, then push the fix.
-- Reference issues in PRs (`Fixes #n`); open an issue for every bug you find that is out of
-  scope for your change.
+- `main` only changes through pull requests on GitHub (`arader/rnode-nomu`), squash-merged: the
+  title becomes the commit's title and its changelog entry (see "Versions and releases"), and
+  the description the commit's message. Write the description as one: what changes and why, how
+  you verified it, and `Fixes #n`, or `Refs #n` for one step of several.
+- The owner merges pull requests; don't merge one unless asked.
+- The `main` ruleset requires CI's `PR / test` to pass on a branch that is up to date with
+  `main`, and every review thread to be resolved. GitHub asks Copilot for a review when a pull
+  request opens, not after later pushes. Reply in each review thread with what you changed or why
+  not, then push the fix. Resolve a thread once it is settled; when the owner has to decide, leave
+  it open and say so.
+- GitHub shows the line breaks in pull request descriptions, issues and comments, as in release
+  notes: keep each paragraph or list item on one line there.
+- Open an issue for every bug you find that is out of scope for your change.
 
 ## Versions and releases
 
@@ -140,3 +155,8 @@ two differ only in the GPIO chip's name and the power rail.
 `docs/hardware-list.md` lists the hardware that works with or without rnode-nomu and how far each
 has been tested. Update it with every change to what the daemon supports (a driver, a board
 config) and with every hardware test result.
+
+Hardware tests run on the owner's reference unit, so ask before a session. Transmit only on
+914.875 MHz, at 2 dBm unless a test needs more and never above 10 dBm, with short frames and few
+of them: the owner's own Reticulum network uses that channel. Anything else needs the owner's
+agreement, and don't transmit when you can't ask.
